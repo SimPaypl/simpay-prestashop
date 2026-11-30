@@ -178,7 +178,9 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
         $status = (string) ($payload['status'] ?? '');
         $finalChannel = (string) ($payload['payment']['channel'] ?? '');
 
-        if (!(bool) $attemptData['is_active']) {
+        // A retry deactivates earlier attempts, but their transactions can still be paid.
+        // Money received for any attempt of this order must still mark the order paid.
+        if (!(bool) $attemptData['is_active'] && !PaymentStatus::isPaid($status)) {
             $this->attemptService->updateStatus($transactionId, $status, PaymentStatus::isFinal($status), $finalChannel);
             SimPayLogger::info(
                 $this->trans('Inactive attempt, event ignored', [], 'Modules.Simpay.Logs'),
