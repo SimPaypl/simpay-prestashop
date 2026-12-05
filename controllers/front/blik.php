@@ -63,40 +63,15 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return $this->respondError($this->trans('Invalid BLIK code format.', [], 'Modules.Simpay.Shop'), 'INVALID_BLIK_CODE_FORMAT');
         }
 
-        $orderId = (int) Order::getIdByCartId((int) $cart->id);
-        if ($orderId <= 0) {
-            $awaitingState = (int) Configuration::get(Simpay::CONFIG_OS_AWAITING);
-            $orderTotal = $cart->getOrderTotal();
-            $paymentName = $this->trans('SimPay', [], 'Modules.Simpay.Shop');
-
-            $this->module->validateOrder(
-                (int) $cart->id,
-                $awaitingState,
-                $orderTotal,
-                $paymentName,
-                null,
-                null,
-                (int) $currency->id,
-                false,
-                (string) $customer->secure_key
-            );
-
-            $orderId = (int) $this->module->currentOrder;
-        }
-
-        $order = new Order($orderId);
-        if (!Validate::isLoadedObject($order)) {
-            return $this->respondError($this->trans('Order not found.', [], 'Modules.Simpay.Shop'));
-        }
-
-        SimPayLogger::setDefaultOrderId((int) $order->id);
+        // Order is created only after SimPay accepts the code, so a wrong code leaves the cart untouched
+        $existingOrderId = (int) Order::getIdByCartId((int) $cart->id);
 
         /** @var SimPayPaymentAttemptService $attemptService */
         $attemptService = $this->module->getService(SimPayPaymentAttemptService::class);
 
         /** @var SimPayPaymentRequestBuilder $builder */
         $builder = $this->module->getService(SimPayPaymentRequestBuilder::class);
-        $payload = $builder->build($cart, (string) $customer->secure_key, 'blik-level0', (int) $order->id);
+        $payload = $builder->build($cart, (string) $customer->secure_key, 'blik-level0', $existingOrderId ?: null);
         /** @var SimPaySDK $simpay */
         $simpay = $this->module->getService(SimPaySDK::class);
 
@@ -119,14 +94,8 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return $this->respondError($this->trans('Missing transaction ID.', [], 'Modules.Simpay.Shop'));
         }
 
-        $attemptService->registerAttempt($order, $transactionId, 'blik-level0', 'checkout');
-
-        // Store transaction ID in native PrestaShop order_payment
-        $attemptService->syncOrderPaymentTransactionId($order, $transactionId);
-
-        // OneClick alias is REQUIRED by SimPay API for every BLIK Level 0 call when OneClick is enabled on service.
-        // When paying WITH a code, alias must always be in "register" format (value + type), never uuid.
-        // The uuid format is only valid for OneClick (without code) via sendBlikOneClick.
+        // With OneClick enabled the API requires an alias on every Level 0 call - always in register format (value + type);
+        // uuid format is valid only for sendBlikOneClick
         /** @var SimPayBlikAliasService $aliasService */
         $aliasService = $this->module->getService(SimPayBlikAliasService::class);
         $alias = null;
@@ -135,11 +104,10 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             && (int) $customer->id > 0
             && !(bool) $customer->is_guest
         ) {
-            // Always use register format (value + type) for sendBlikLevel0 (with code)
             $alias = $aliasService->buildRegistrationAliasPayload((int) $customer->id);
             $alias['mode'] = 'register';
 
-            // Save to DB only if no existing record (active or pending)
+            // Save only if there is no active or pending record
             if (!$aliasService->findActiveAlias((int) $customer->id)
                 && !$aliasService->findPendingAlias((int) $customer->id)
             ) {
@@ -154,10 +122,9 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
         $blikResult = $this->sendBlikLevel0($simpay, $transactionId, $blikCode, $alias);
 
         if (!$blikResult['success']) {
-            $attemptService->updateStatus($transactionId, 'blik_code_failed', false);
-
             SimPayLogger::error($this->trans('BLIK code rejected.', [], 'Modules.Simpay.Logs'), [
                 'error_code' => $blikResult['error_code'] ?? null,
+                'transaction_id' => $transactionId,
             ]);
 
             return $this->respondError(
@@ -165,6 +132,14 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
                 (string) ($blikResult['error_code'] ?? 'BLIK_GENERAL_ERROR')
             );
         }
+
+        $order = $this->getOrCreateOrder($cart, $currency, $customer);
+        if (!$order) {
+            return $this->respondError($this->trans('Order not found.', [], 'Modules.Simpay.Shop'));
+        }
+
+        $attemptService->registerAttempt($order, $transactionId, 'blik-level0', 'checkout');
+        $attemptService->syncOrderPaymentTransactionId($order, $transactionId);
 
         $attemptService->updateStatus($transactionId, 'blik_code_accepted', false);
 
@@ -336,35 +311,12 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return;
         }
 
-        // Create order if not exists
-        $orderId = (int) Order::getIdByCartId((int) $cart->id);
-        if ($orderId <= 0) {
-            $awaitingState = (int) Configuration::get(Simpay::CONFIG_OS_AWAITING);
-            $this->module->validateOrder(
-                (int) $cart->id,
-                $awaitingState,
-                $cart->getOrderTotal(),
-                $this->trans('SimPay', [], 'Modules.Simpay.Shop'),
-                null,
-                null,
-                (int) $currency->id,
-                false,
-                (string) $customer->secure_key
-            );
-            $orderId = (int) $this->module->currentOrder;
-        }
-
-        $order = new Order($orderId);
-        if (!Validate::isLoadedObject($order)) {
-            $this->respondError($this->trans('Order not found.', [], 'Modules.Simpay.Shop'));
-            return;
-        }
-
-        SimPayLogger::setDefaultOrderId((int) $order->id);
+        // Order is created only after SimPay accepts the OneClick request
+        $existingOrderId = (int) Order::getIdByCartId((int) $cart->id);
 
         /** @var SimPayPaymentRequestBuilder $builder */
         $builder = $this->module->getService(SimPayPaymentRequestBuilder::class);
-        $payload = $builder->build($cart, (string) $customer->secure_key, 'blik-level0', (int) $order->id);
+        $payload = $builder->build($cart, (string) $customer->secure_key, 'blik-level0', $existingOrderId ?: null);
 
         /** @var SimPaySDK $simpay */
         $simpay = $this->module->getService(SimPaySDK::class);
@@ -385,13 +337,6 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return;
         }
 
-        $attemptService = $this->module->getService(SimPayPaymentAttemptService::class);
-        $attemptService->registerAttempt($order, $transactionId, 'blik-oneclick', 'checkout');
-
-        // Store transaction ID in native PrestaShop order_payment
-        $attemptService->syncOrderPaymentTransactionId($order, $transactionId);
-
-        // Send OneClick request (no code, using alias uuid)
         $aliasPayload = $aliasService->buildOneClickAliasPayload($activeAlias);
         $blikAlias = \SimPay\SDK\BlikAlias::fromUuid(
             $aliasPayload['uuid'],
@@ -400,37 +345,78 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
 
         try {
             $simpay->client()->sendBlikOneClick($transactionId, $blikAlias);
-
-            $attemptService->updateStatus($transactionId, 'blik_oneclick_sent', false);
-            SimPayLogger::info($this->trans('BLIK OneClick payment sent.', [], 'Modules.Simpay.Logs'), [
-                'transaction_id' => $transactionId,
-            ]);
-
-            $this->respondOk([
-                'transaction_id' => $transactionId,
-                'order_id' => (int) $order->id,
-                'confirm_required' => true,
-            ], $this->trans('Confirm the payment in your banking app.', [], 'Modules.Simpay.Shop'));
         } catch (\SimPay\SDK\Exception\ApiException $e) {
             $errorCode = $e->getApiCode() ?? "";
 
-
-            $attemptService->updateStatus($transactionId, 'blik_oneclick_failed', false);
             SimPayLogger::error($this->trans('BLIK OneClick failed.', [], 'Modules.Simpay.Logs'), [
                 'error_code' => $errorCode,
                 'message' => $e->getMessage(),
+                'transaction_id' => $transactionId,
             ]);
 
             $this->respondError(
                 $this->translateBlikErrorCode($errorCode, $this->trans('BLIK OneClick request failed.', [], 'Modules.Simpay.Shop')),
                 $errorCode
             );
+            return;
         } catch (\Throwable $e) {
-            $attemptService->updateStatus($transactionId, 'blik_oneclick_failed', false);
             $this->respondError($this->trans('BLIK OneClick request failed.', [], 'Modules.Simpay.Shop'));
+            return;
         }
+
+        $order = $this->getOrCreateOrder($cart, $currency, $customer);
+        if (!$order) {
+            $this->respondError($this->trans('Order not found.', [], 'Modules.Simpay.Shop'));
+            return;
+        }
+
+        /** @var SimPayPaymentAttemptService $attemptService */
+        $attemptService = $this->module->getService(SimPayPaymentAttemptService::class);
+        $attemptService->registerAttempt($order, $transactionId, 'blik-oneclick', 'checkout');
+        $attemptService->syncOrderPaymentTransactionId($order, $transactionId);
+
+        $attemptService->updateStatus($transactionId, 'blik_oneclick_sent', false);
+        SimPayLogger::info($this->trans('BLIK OneClick payment sent.', [], 'Modules.Simpay.Logs'), [
+            'transaction_id' => $transactionId,
+        ]);
+
+        $this->respondOk([
+            'transaction_id' => $transactionId,
+            'order_id' => (int) $order->id,
+            'confirm_required' => true,
+        ], $this->trans('Confirm the payment in your banking app.', [], 'Modules.Simpay.Shop'));
     }
 
+    /**
+     * Returns the cart's order, creating it if needed. Call only after SimPay accepted the BLIK payment.
+     */
+    private function getOrCreateOrder(Cart $cart, Currency $currency, Customer $customer): ?Order
+    {
+        $orderId = (int) Order::getIdByCartId((int) $cart->id);
+        if ($orderId <= 0) {
+            $this->module->validateOrder(
+                (int) $cart->id,
+                (int) Configuration::get(Simpay::CONFIG_OS_AWAITING),
+                $cart->getOrderTotal(),
+                $this->trans('SimPay', [], 'Modules.Simpay.Shop'),
+                null,
+                null,
+                (int) $currency->id,
+                false,
+                (string) $customer->secure_key
+            );
+            $orderId = (int) $this->module->currentOrder;
+        }
+
+        $order = new Order($orderId);
+        if (!Validate::isLoadedObject($order)) {
+            return null;
+        }
+
+        SimPayLogger::setDefaultOrderId((int) $order->id);
+
+        return $order;
+    }
 
     private function respondOk(array $data, string $message = ''): void
     {

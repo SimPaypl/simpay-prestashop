@@ -514,6 +514,12 @@ body#checkout .additional-information:has(.simpay-wrapper) {
     background: #e3f7ea;
 }
 
+.simpay-blik-oneclick__btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 .simpay-blik-oneclick__btn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgb(0 189 70 / 25%);

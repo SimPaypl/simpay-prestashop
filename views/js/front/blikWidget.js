@@ -8,26 +8,51 @@
     return clean.length > 3 ? clean.slice(0, 3) + ' ' + clean.slice(3) : clean;
   }
 
+  // Survives payment block re-renders (TheCheckout reloads it via AJAX)
+  var state = {
+    oneclickAvailable: false,
+    preferCode: false,
+    busy: false,
+  };
+
+  function isTheCheckout() {
+    return !!document.getElementById('tc-payment-confirmation') || typeof window.tc_confirmOrderValidations !== 'undefined';
+  }
+
+  function getMainSubmitButtons() {
+    return document.querySelectorAll(isTheCheckout() ? '#confirm_order' : '#payment-confirmation button');
+  }
+
   function getMsg(form, key, fallback) {
     return form.getAttribute(key) || fallback;
   }
 
-  // state: 'info' (default), 'error' or 'success' - only changes the colour of the hint
-  function setMessage(form, message, state) {
+  // kind: 'info' (default), 'error' or 'success'
+  function setMessage(form, message, kind) {
     var el = form.querySelector('[data-simpay-blik-message]');
     if (!el) return;
     el.textContent = message || '';
     el.classList.toggle('d-none', !message);
 
     var hint = form.querySelector('[data-simpay-blik-hint]');
-    if (hint) hint.setAttribute('data-state', message ? (state || 'info') : 'info');
+    if (hint) hint.setAttribute('data-state', message ? (kind || 'info') : 'info');
   }
 
   function setLoading(form, isLoading) {
     var loader = form.querySelector('[data-simpay-blik-loader]');
-    var submit = document.querySelector('#payment-confirmation button');
     if (loader) loader.style.display = isLoading ? 'inline-flex' : 'none';
-    if (submit) submit.disabled = !!isLoading;
+    state.busy = !!isLoading;
+    Array.prototype.forEach.call(getMainSubmitButtons(), function (btn) {
+      btn.disabled = !!isLoading;
+      if (!isLoading) btn.classList.remove('confirm-loading');
+    });
+
+    var oneclickBtn = form.querySelector('[data-simpay-oneclick-btn]');
+    if (oneclickBtn) oneclickBtn.disabled = !!isLoading;
+    form.querySelectorAll('[data-simpay-switch-to-code], [data-simpay-switch-to-oneclick]').forEach(function (el) {
+      el.style.pointerEvents = isLoading ? 'none' : '';
+      el.style.opacity = isLoading ? '0.5' : '';
+    });
 
     if (isLoading) {
       setMessage(form, getMsg(form, 'data-simpay-msg-loading', 'Processing your data, please wait...'));
@@ -60,6 +85,11 @@
     return form.getAttribute('data-simpay-oneclick-enabled') === '1';
   }
 
+  function isOneClickVisible(form) {
+    var section = form.querySelector('[data-simpay-oneclick-section]');
+    return !!section && section.style.display !== 'none';
+  }
+
   function showSection(form, section) {
     var oneclickSection = form.querySelector('[data-simpay-oneclick-section]');
     var codeSection = form.querySelector('[data-simpay-code-section]');
@@ -72,10 +102,9 @@
     } else {
       if (oneclickSection) oneclickSection.style.display = 'none';
       if (codeSection) codeSection.style.display = '';
-      if (switchToOneclick) switchToOneclick.style.display = '';
+      if (switchToOneclick) switchToOneclick.style.display = state.oneclickAvailable ? '' : 'none';
     }
 
-    // Hide bank modal when switching
     var bankModal = form.querySelector('[data-simpay-bank-modal]');
     if (bankModal) bankModal.style.display = 'none';
   }
@@ -93,13 +122,13 @@
       body: data.toString(),
       credentials: 'same-origin',
     })
-      .then(function (res) { return res.json().catch(function () { return null; }); })
-      .then(function (json) {
-        if (json && json.success && json.data && json.data.oneclick_available) {
-          showSection(form, 'oneclick');
-        }
-      })
-      .catch(function () { /* silently ignore */ });
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (json) {
+          state.oneclickAvailable = !!(json && json.success && json.data && json.data.oneclick_available);
+          if (state.busy) return;
+          showSection(form, state.oneclickAvailable && !state.preferCode ? 'oneclick' : 'code');
+        })
+        .catch(function () { /* silently ignore */ });
   }
 
   function submitOneClick(form) {
@@ -122,31 +151,28 @@
       body: data.toString(),
       credentials: 'same-origin',
     })
-      .then(function (res) { return res.json().catch(function () { return null; }); })
-      .then(function (json) {
-        if (!json) {
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (json) {
+          if (!json) {
+            setLoading(form, false);
+            setMessage(form, getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
+            return;
+          }
+
+          if (json.success) {
+            toggleOtherPayments(true);
+            setMessage(form, getMsg(form, 'data-simpay-msg-oneclick-wait', 'Confirm the payment in your banking app.'));
+            pollStatus(form, json.data.transaction_id);
+            return;
+          }
+
+          setLoading(form, false);
+          setMessage(form, json.message || getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
+        })
+        .catch(function () {
           setLoading(form, false);
           setMessage(form, getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
-          return;
-        }
-
-        if (json.success) {
-          // OneClick accepted, poll for confirmation
-          toggleOtherPayments(true);
-          setMessage(form, getMsg(form, 'data-simpay-msg-oneclick-wait', 'Confirm the payment in your banking app.'));
-          pollStatus(form, json.data.transaction_id);
-          return;
-        }
-
-
-        // Other error
-        setLoading(form, false);
-        setMessage(form, json.message || getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
-      })
-      .catch(function () {
-        setLoading(form, false);
-        setMessage(form, getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
-      });
+        });
   }
 
   // ==================== Polling ====================
@@ -170,41 +196,44 @@
         body: data.toString(),
         credentials: 'same-origin',
       })
-        .then(function (res) { return res.json().catch(function () { return null; }); })
-        .then(function (json) {
-          if (!json || !json.success || !json.data) {
-            return;
-          }
-
-          if (json.data.status === 'paid') {
-            setMessage(form, getMsg(form, 'data-simpay-msg-success', 'Payment confirmed. Redirecting to order confirmation…'), 'success');
-            if (json.data.order_confirm_url) {
-              window.location.href = json.data.order_confirm_url;
+          .then(function (res) { return res.json().catch(function () { return null; }); })
+          .then(function (json) {
+            if (!json || !json.success || !json.data) {
+              return;
             }
-            clearInterval(timer);
-            return;
-          }
 
-          if (json.data.status === 'rejected') {
-            setLoading(form, false);
-            setMessage(form, getMsg(form, 'data-simpay-msg-rejected', 'Payment rejected. Please enter a new BLIK code.'), 'error');
-            showSection(form, 'code');
-            clearInterval(timer);
-            return;
-          }
+            if (json.data.status === 'paid') {
+              setMessage(form, getMsg(form, 'data-simpay-msg-success', 'Payment confirmed. Redirecting to order confirmation…'), 'success');
+              if (json.data.order_confirm_url) {
+                window.location.href = json.data.order_confirm_url;
+              }
+              clearInterval(timer);
+              return;
+            }
 
-          if (json.data.status === 'expired') {
-            setLoading(form, false);
-            setMessage(form, getMsg(form, 'data-simpay-msg-expired', 'BLIK code expired. Please enter a new code.'), 'error');
-            showSection(form, 'code');
-            clearInterval(timer);
-            return;
-          }
-        });
+            if (json.data.status === 'rejected') {
+              setLoading(form, false);
+              setMessage(form, getMsg(form, 'data-simpay-msg-rejected', 'Payment rejected. Please enter a new BLIK code.'), 'error');
+              state.preferCode = true;
+              showSection(form, 'code');
+              clearInterval(timer);
+              return;
+            }
+
+            if (json.data.status === 'expired') {
+              setLoading(form, false);
+              setMessage(form, getMsg(form, 'data-simpay-msg-expired', 'BLIK code expired. Please enter a new code.'), 'error');
+              state.preferCode = true;
+              showSection(form, 'code');
+              clearInterval(timer);
+              return;
+            }
+          });
 
       if (Date.now() - started > timeout) {
         setLoading(form, false);
         setMessage(form, getMsg(form, 'data-simpay-msg-expired', 'BLIK code expired. Please enter a new code.'), 'error');
+        state.preferCode = true;
         showSection(form, 'code');
         clearInterval(timer);
       }
@@ -227,6 +256,26 @@
     });
   }
 
+  function validateCode(form) {
+    var codeInput = form.querySelector('[data-simpay-blik-code]');
+    if (!codeInput) return false;
+
+    var clean = getCleanCode(codeInput.value);
+    var error = null;
+    if (!clean) {
+      error = getMsg(form, 'data-simpay-msg-empty', 'Enter the BLIK code');
+    } else if (!/^\d{6}$/.test(clean)) {
+      error = getMsg(form, 'data-simpay-msg-invalid', 'Invalid BLIK code');
+    }
+
+    if (error) {
+      setMessage(form, error, 'error');
+      codeInput.focus();
+      return false;
+    }
+    return true;
+  }
+
   function submitBlik(form) {
     var codeInput = form.querySelector('[data-simpay-blik-code]');
     if (!codeInput) return;
@@ -236,17 +285,10 @@
       return;
     }
 
+    if (!validateCode(form)) {
+      return;
+    }
     var clean = getCleanCode(codeInput.value);
-    if (!clean) {
-      setMessage(form, getMsg(form, 'data-simpay-msg-empty', 'Enter the BLIK code'), 'error');
-      codeInput.focus();
-      return;
-    }
-    if (!/^\d{6}$/.test(clean)) {
-      setMessage(form, getMsg(form, 'data-simpay-msg-invalid', 'Invalid BLIK code'), 'error');
-      codeInput.focus();
-      return;
-    }
 
     setMessage(form, '');
     setLoading(form, true);
@@ -262,30 +304,30 @@
       body: data.toString(),
       credentials: 'same-origin',
     })
-      .then(function (res) { return res.json().catch(function () { return null; }); })
-      .then(function (json) {
-        toggleOtherPayments(true);
-        if (json && json.success) {
-          if (json.data && json.data.confirm_required && json.data.transaction_id) {
-            keepLoading = true;
-            pollStatus(form, json.data.transaction_id);
-            return;
+        .then(function (res) { return res.json().catch(function () { return null; }); })
+        .then(function (json) {
+          toggleOtherPayments(true);
+          if (json && json.success) {
+            if (json.data && json.data.confirm_required && json.data.transaction_id) {
+              keepLoading = true;
+              pollStatus(form, json.data.transaction_id);
+              return;
+            }
+            if (json.data && json.data.redirect_url) {
+              window.location.href = json.data.redirect_url;
+              return;
+            }
           }
-          if (json.data && json.data.redirect_url) {
-            window.location.href = json.data.redirect_url;
-            return;
+          setMessage(form, (json && json.message) ? json.message : getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
+        })
+        .catch(function () {
+          setMessage(form, getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
+        })
+        .finally(function () {
+          if (!keepLoading) {
+            setLoading(form, false);
           }
-        }
-        setMessage(form, (json && json.message) ? json.message : getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
-      })
-      .catch(function () {
-        setMessage(form, getMsg(form, 'data-simpay-msg-failed', 'BLIK payment failed. Try again.'), 'error');
-      })
-      .finally(function () {
-        if (!keepLoading) {
-          setLoading(form, false);
-        }
-      });
+        });
   }
 
   // ==================== UI: Move buttons ====================
@@ -344,10 +386,15 @@
 
   function onPaymentOptionChange() {
     var form = getBlikFormFromSelected();
-    if (form) {
+    if (form && isTheCheckout()) {
+      // TheCheckout manages its own button and terms
+      if (!state.busy) {
+        showSection(form, state.oneclickAvailable && !state.preferCode ? 'oneclick' : 'code');
+      }
+      checkOneClickAvailability(form);
+    } else if (form) {
       moveMainButtonIntoWidget(form);
       moveTermsIntoWidget(form);
-      // Check OneClick availability when BLIK is selected
       checkOneClickAvailability(form);
     } else {
       restoreMainButton();
@@ -361,37 +408,108 @@
     if (form.dataset.simpayOneClickBound === '1') return;
     form.dataset.simpayOneClickBound = '1';
 
-    // OneClick button
     var oneclickBtn = form.querySelector('[data-simpay-oneclick-btn]');
     if (oneclickBtn) {
       oneclickBtn.addEventListener('click', function (e) {
         e.preventDefault();
+        if (state.busy || oneclickBtn.disabled) return;
+        if (isTheCheckout()) {
+          // TheCheckout saves account/address first, then the payment form submit is intercepted
+          triggerMainButton();
+          return;
+        }
         submitOneClick(form);
       });
     }
 
-    // Switch to code
     var switchToCode = form.querySelector('[data-simpay-switch-to-code]');
     if (switchToCode) {
       switchToCode.addEventListener('click', function (e) {
         e.preventDefault();
+        if (state.busy) return;
+        state.preferCode = true;
         showSection(form, 'code');
-        setMessage(form, '');
+        setMessage(form, getMsg(form, 'data-simpay-msg-hint', ''));
       });
     }
 
-    // Switch to oneclick
     var switchToOneclick = form.querySelector('[data-simpay-switch-to-oneclick]');
     if (switchToOneclick) {
       switchToOneclick.addEventListener('click', function (e) {
         e.preventDefault();
+        if (state.busy) return;
+        state.preferCode = false;
         showSection(form, 'oneclick');
         setMessage(form, '');
       });
     }
   }
 
+  function triggerMainButton() {
+    var btn = getMainSubmitButtons()[0];
+    if (btn && !btn.disabled) btn.click();
+  }
+
+  // Enter in the code field must not submit the widget form natively
+  function bindWidgetFormSubmit(form) {
+    if (form.dataset.simpaySubmitBound === '1') return;
+    form.dataset.simpaySubmitBound = '1';
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      triggerMainButton();
+    });
+  }
+
+  // ==================== TheCheckout integration ====================
+
+  var theCheckoutBound = false;
+
+  function bindTheCheckout() {
+    if (theCheckoutBound || !isTheCheckout()) return;
+    theCheckoutBound = true;
+
+    // Blocks order confirmation when BLIK code is missing or invalid
+    if (typeof window.tc_confirmOrderValidations !== 'undefined') {
+      window.tc_confirmOrderValidations['simpay_blik'] = function () {
+        var form = getBlikFormFromSelected();
+        if (!form) return true;
+        if (state.busy) return false;
+        if (isOneClickVisible(form)) return true;
+        if (validateCode(form)) return true;
+
+        // TheCheckout scrolls to its global error - bring the widget back into view
+        setTimeout(function () {
+          var input = form.querySelector('[data-simpay-blik-code]');
+          (input || form).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (input) input.focus({ preventScroll: true });
+        }, 50);
+        return false;
+      };
+    }
+
+    // payment.confirm() submits the option form via jQuery - run BLIK over AJAX instead
+    if (window.jQuery) {
+      window.jQuery(document).on('submit', '[id^="pay-with-"][id$="-form"] form', function (e) {
+        var form = getBlikFormFromSelected();
+        if (!form) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (state.busy) return;
+
+        if (isOneClickVisible(form)) {
+          submitOneClick(form);
+        } else {
+          submitBlik(form);
+        }
+      });
+    }
+  }
+
   function bindMainButton() {
+    if (isTheCheckout()) return;
+
     var confirmation = document.querySelector('#payment-confirmation');
     if (!confirmation) return;
 
@@ -402,9 +520,7 @@
       var form = getBlikFormFromSelected();
       if (!form) return;
 
-      // If oneclick section is visible, block default and trigger oneclick instead
-      var oneclickSection = form.querySelector('[data-simpay-oneclick-section]');
-      if (oneclickSection && oneclickSection.style.display !== 'none') {
+      if (isOneClickVisible(form)) {
         e.preventDefault();
         e.stopPropagation();
         submitOneClick(form);
@@ -418,10 +534,12 @@
   }
 
   function initBlik() {
+    bindTheCheckout();
     bindMainButton();
 
     document.querySelectorAll('[data-simpay-blik-form]').forEach(function (form) {
       bindOneClickEvents(form);
+      bindWidgetFormSubmit(form);
     });
 
     document.querySelectorAll('input[name="payment-option"]').forEach(function (el) {
@@ -444,6 +562,10 @@
 
     if (typeof prestashop !== 'undefined' && prestashop.on) {
       prestashop.on('updatedCheckout', function () {
+        initBlik();
+      });
+      // TheCheckout re-renders the payment block via AJAX
+      prestashop.on('thecheckout_updatePaymentBlock', function () {
         initBlik();
       });
     }

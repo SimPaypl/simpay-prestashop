@@ -14,7 +14,7 @@
       </trans-unit>
       <trans-unit id="6ff063fbc860a79759a7369ac32cee22">
         <source>Checkout</source>
-        <target>Zamówienie</target>
+        <target>Składanie zamówienia</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="91ab6b7ab815b602581a9b3de208c7fd">
@@ -64,7 +64,7 @@
       </trans-unit>
       <trans-unit id="3218fcf095985f1fea996088b5634f15">
         <source>Webhook data received from server</source>
-        <target>Dane otrzymane z serwera</target>
+        <target>Otrzymano dane webhooka z serwera</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="a6aa7b03e3a52fce8c135da0af1d6e42">
@@ -149,7 +149,7 @@
       </trans-unit>
       <trans-unit id="99973a2b01e08f4f7a1aefccd01c97d3">
         <source>Refund status updated</source>
-        <target>Stan zwrotu został zaktualizowany</target>
+        <target>Status zwrotu został zaktualizowany</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="2b1257ffe5bca02cc074b563e112c325">
@@ -164,7 +164,7 @@
       </trans-unit>
       <trans-unit id="4a5f6ce2ef407bb88173a816c4dbc63f">
         <source>BLIK alias activated successfully</source>
-        <target>Alias ​​BLIK został pomyślnie aktywowany</target>
+        <target>Alias BLIK został pomyślnie aktywowany</target>
         <note>Line: </note>
       </trans-unit>
     </body>

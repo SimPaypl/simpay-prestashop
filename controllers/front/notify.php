@@ -154,7 +154,13 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
         }
 
         $attemptData = $this->attemptService->findByTransactionId($transactionId);
-        $order = $this->resolveOrderForAttempt($attemptData);
+
+        // Rejected BLIK attempts have no order - it is created only after the code is accepted
+        if ($attemptData === null && !PaymentStatus::isPaid((string) ($payload['status'] ?? ''))) {
+            SimPayLogger::respond(200, 'OK', 'NO_ORDER_IGNORED');
+        }
+
+        $order = $attemptData !== null ? $this->resolveOrderForAttempt($attemptData) : null;
         if (!$order || !Validate::isLoadedObject($order)) {
             SimPayLogger::error(
                 $this->trans('Order not found for transaction', [], 'Modules.Simpay.Logs'),

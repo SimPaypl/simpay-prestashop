@@ -18,6 +18,7 @@
       data-simpay-msg-success="{l s='Payment confirmed. Redirecting to order confirmation…' d='Modules.Simpay.Shop'}"
       data-simpay-msg-terms="{l s='Please accept the terms before continuing.' d='Modules.Simpay.Shop'}"
       data-simpay-msg-oneclick-wait="{l s='Confirm the payment in your banking app.' d='Modules.Simpay.Shop'}"
+      data-simpay-msg-hint="{l s='You can find the BLIK code in your banking app.' d='Modules.Simpay.Shop'}"
     >
       <input type="hidden" name="simpay" value="1">
       <input type="hidden" name="token" value="{$simpay_blik_widget_token|escape:'htmlall':'UTF-8'}">

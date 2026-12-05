@@ -49,13 +49,12 @@
       </trans-unit>
       <trans-unit id="722c939207b0fed3562250ed32679f5e">
         <source>Refund request failed: :msg</source>
-        <target>
-Żądanie zwrotu pieniędzy nie powiodło się: :msg</target>
+        <target>Żądanie zwrotu nie powiodło się: :msg</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="a9fec17b0ec8695f0d6053f293e49197">
         <source>Refund request failed.</source>
-        <target>Żądanie zwrotu pieniędzy nie powiodło się.</target>
+        <target>Żądanie zwrotu nie powiodło się.</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="5326bc418f9978e84b7839c7740ab74f">
@@ -130,7 +129,7 @@
       </trans-unit>
       <trans-unit id="54f237d4edb2c135c0e8fdf0d0d4eb0c">
         <source>When enabled, selected methods will be displayed as additional standalone payment options in checkout.</source>
-        <target>Po włączeniu wybrane metody będą wyświetlane jako dodatkowe, samodzielne opcje płatności podczas realizacji transakcji.</target>
+        <target>Po włączeniu wybrane metody będą wyświetlane jako dodatkowe, osobne opcje płatności w koszyku.</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="8e682bf7cebe85ea5f269e13b3ec1a04">
@@ -155,7 +154,7 @@
       </trans-unit>
       <trans-unit id="c9d25234079fab9c6d738085061140ed">
         <source>Re-payment enabled</source>
-        <target>Ponowienie płatności</target>
+        <target>Włącz ponowienie płatności</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="1db386bdee46bb5430b50841035b22e7">
@@ -260,7 +259,7 @@
       </trans-unit>
       <trans-unit id="4f6f1a942dd4615c28ff5fb085719788">
         <source>Fraud suspected</source>
-        <target>Podejrzewano oszustwo</target>
+        <target>Podejrzenie oszustwa</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="d7c8c85bf79bbe1b7188497c32c3b0ca">
@@ -303,11 +302,6 @@
         <target>Brak prób płatności.</target>
         <note>Line: </note>
       </trans-unit>
-      <trans-unit id="1e424c220510d18ae97531f8ef9ba8a1">
-        <source>Refund type</source>
-        <target>Typ zwrotu</target>
-        <note>Line: </note>
-      </trans-unit>
       <trans-unit id="c0a3c3e9b5fbd21c505e082644b2220c">
         <source>Full refund</source>
         <target>Pełny zwrot</target>
@@ -321,16 +315,6 @@
       <trans-unit id="b2f40690858b404ed10e62bdf422c704">
         <source>Amount</source>
         <target>Kwota</target>
-        <note>Line: </note>
-      </trans-unit>
-      <trans-unit id="95140cc381573ab58b0b57478014390c">
-        <source>Create refund</source>
-        <target>Stwórz zwrot</target>
-        <note>Line: </note>
-      </trans-unit>
-      <trans-unit id="51c590aab3829892188e68e6b712b438">
-        <source>Select full or partial refund. Partial refunds require an amount.</source>
-        <target>Wybierz pełny lub częściowy zwrot. Częściowy zwrot wymaga podania kwoty.</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="9a49152f05f1c38bc892d4c3530c0d18">
@@ -360,7 +344,7 @@
       </trans-unit>
       <trans-unit id="17eab8240e76f3b7adb28267fe55c2c6">
         <source>No refund attempts.</source>
-        <target>Brak prób zwrotów płatności.</target>
+        <target>Brak prób zwrotu.</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="a0db49ba470c1c9ae2128c3470339153">
@@ -410,12 +394,12 @@
       </trans-unit>
       <trans-unit id="bc960c35d36e39ed7dc5bc6097ffec19">
         <source>Payment methods shown as separate payment options</source>
-        <target>Metody płatności pokazane jako oddzielne opcje płatności</target>
+        <target>Metody płatności wyświetlane jako osobne opcje płatności</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="ccc5dec6c780fcf245fe60f17a956ba3">
         <source>The transfer channel is excluded from separate payment options.</source>
-        <target>Kanały bankowe są wyłączone z wyodrębnionych opcji płatności</target>
+        <target>Kanał przelewów jest wyłączony z osobnych opcji płatności.</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="9d447e39017df7e3b94a98967527bc35">
@@ -636,11 +620,6 @@
       <trans-unit id="03f523da11843e225866d26cb6df5f06">
         <source>Already refunded: %refunded% of %ordered%</source>
         <target>Już zwrócono: %refunded% z %ordered%</target>
-        <note>Line: </note>
-      </trans-unit>
-      <trans-unit id="dcfad97a35eea6a7d2008a14ee421450">
-        <source>max %max%</source>
-        <target>maks. %max%</target>
         <note>Line: </note>
       </trans-unit>
       <trans-unit id="c1a8be66fb122f44b0ea3ee8eb10a699">
