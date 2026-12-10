@@ -95,7 +95,8 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
         }
 
         // With OneClick enabled the API requires an alias on every Level 0 call - always in register format (value + type);
-        // uuid format is valid only for sendBlikOneClick
+        // uuid format is valid only for sendBlikOneClick. Sent with every code payment of a logged-in customer,
+        // so the shop can also be saved in another banking app. The alias is stored once the IPN confirms it.
         /** @var SimPayBlikAliasService $aliasService */
         $aliasService = $this->module->getService(SimPayBlikAliasService::class);
         $alias = null;
@@ -105,18 +106,6 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             && !(bool) $customer->is_guest
         ) {
             $alias = $aliasService->buildRegistrationAliasPayload((int) $customer->id);
-            $alias['mode'] = 'register';
-
-            // Save only if there is no active or pending record
-            if (!$aliasService->findActiveAlias((int) $customer->id)
-                && !$aliasService->findPendingAlias((int) $customer->id)
-            ) {
-                $aliasService->registerAlias(
-                    (int) $customer->id,
-                    $alias['value'],
-                    $alias['label']
-                );
-            }
         }
 
         $blikResult = $this->sendBlikLevel0($simpay, $transactionId, $blikCode, $alias);
@@ -224,21 +213,22 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             'INSUFFICIENT_FUNDS' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
             'LIMIT_EXCEEDED' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
             'TIMEOUT' => $this->trans('Payment failed - not confirmed on time in the banking app. Try again.', [], 'Modules.Simpay.Shop'),
-            'GENERAL_ERROR' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
-            'SYSTEM_ERROR' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
+            'GENERAL_ERROR' => $this->trans('Payment failed. Try again.', [], 'Modules.Simpay.Shop'),
+            'SYSTEM_ERROR' => $this->trans('Payment failed. Try again.', [], 'Modules.Simpay.Shop'),
             'SEC_DECLINED' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
             'USER_DECLINED' => $this->trans('Payment rejected in a banking app. Try again.', [], 'Modules.Simpay.Shop'),
-            'TAS_DECLINED' => $this->trans('Payment failed. Check the reason in the banking app and try again.', [], 'Modules.Simpay.Shop'),
-            'ALIAS_DECLINED' => $this->trans('Payment without code was declined. Please enter a BLIK code.', [], 'Modules.Simpay.Shop'),
+            'TAS_DECLINED' => $this->trans('Payment failed. Try again.', [], 'Modules.Simpay.Shop'),
+            'ALIAS_DECLINED' => $this->trans('Payment requires BLIK code.', [], 'Modules.Simpay.Shop'),
+            'ALIAS_NOT_FOUND' => $this->trans('Payment requires BLIK code.', [], 'Modules.Simpay.Shop'),
             'USER_TIMEOUT' => $this->trans('Payment failed - not confirmed on time in the banking app. Try again.', [], 'Modules.Simpay.Shop'),
-            'ISSUER_DECLINED' => $this->trans('Payment declined by the bank. Try again or use a different payment method.', [], 'Modules.Simpay.Shop'),
+            'ISSUER_DECLINED' => $this->trans('Payment failed. Try again.', [], 'Modules.Simpay.Shop'),
         ];
 
         return $map[$code] ?? ($fallback !== '' ? $fallback : $this->trans('Invalid BLIK code.', [], 'Modules.Simpay.Shop'));
     }
 
     /**
-     * Check if customer can use OneClick (has active alias).
+     * Active aliases (saved banking apps) of the logged-in customer, in BLIK order.
      */
     private function handleCheckOneClick(): void
     {
@@ -250,15 +240,20 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
 
         $customer = $this->context->customer;
         if (!$customer || (int) $customer->id <= 0 || (bool) $customer->is_guest) {
-            $this->respondOk(['oneclick_available' => false]);
+            $this->respondOk(['oneclick_available' => false, 'aliases' => []]);
             return;
         }
 
         /** @var SimPayBlikAliasService $aliasService */
         $aliasService = $this->module->getService(SimPayBlikAliasService::class);
 
+        $aliases = $aliasService->isOneClickEnabled()
+            ? $aliasService->getActiveAliases((int) $customer->id)
+            : [];
+
         $this->respondOk([
-            'oneclick_available' => $aliasService->canPayWithoutCode((int) $customer->id),
+            'oneclick_available' => $aliases !== [],
+            'aliases' => $aliases,
         ]);
     }
 
@@ -305,8 +300,9 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return;
         }
 
-        $activeAlias = $aliasService->findActiveAlias((int) $customer->id);
-        if (!$activeAlias || empty($activeAlias['alias_uuid'])) {
+        // Payment only from the banking app the customer selected, and only with their own alias
+        $activeAlias = $aliasService->findActiveAliasByUuid((int) $customer->id, (string) Tools::getValue('alias_uuid'));
+        if (!$activeAlias) {
             $this->respondError($this->trans('No active BLIK alias found. Please pay with BLIK code first.', [], 'Modules.Simpay.Shop'), 'NO_ACTIVE_ALIAS');
             return;
         }
@@ -337,10 +333,9 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
             return;
         }
 
-        $aliasPayload = $aliasService->buildOneClickAliasPayload($activeAlias);
         $blikAlias = \SimPay\SDK\BlikAlias::fromUuid(
-            $aliasPayload['uuid'],
-            $aliasPayload['label']
+            (string) $activeAlias['alias_uuid'],
+            (string) ($activeAlias['alias_label'] ?: $aliasService->getAliasLabel((int) $customer->id))
         );
 
         try {
@@ -353,6 +348,11 @@ final class SimpayBlikModuleFrontController extends ModuleFrontController
                 'message' => $e->getMessage(),
                 'transaction_id' => $transactionId,
             ]);
+
+            // Alias removed in the banking app or expired - stop offering it
+            if ($errorCode === 'ALIAS_NOT_FOUND') {
+                $aliasService->updateAliasStatus((string) $activeAlias['alias_uuid'], 'alias_inactive');
+            }
 
             $this->respondError(
                 $this->translateBlikErrorCode($errorCode, $this->trans('BLIK OneClick request failed.', [], 'Modules.Simpay.Shop')),

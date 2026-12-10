@@ -428,6 +428,18 @@ body#checkout .additional-information:has(.simpay-wrapper) {
     line-height: 1.45;
 }
 
+/* Status is focused programmatically (screen readers, mobile) - no focus ring on a plain message */
+.simpay-blik-widget__hint:focus {
+    outline: none;
+}
+
+/* Scrolling to the status leaves room for sticky headers (TheCheckout, mobile themes) */
+.simpay-blik-widget,
+.simpay-blik-widget__hint {
+    scroll-margin-top: 90px;
+    scroll-margin-bottom: 24px;
+}
+
 .simpay-blik-widget__hint[data-state="error"] {
     color: var(--simpay-error);
     font-weight: 600;
@@ -483,51 +495,92 @@ body#checkout .additional-information:has(.simpay-wrapper) {
     color: #fff;
 }
 
-/* OneClick */
-.simpay-blik-oneclick {
-    padding: 0;
+/* OneClick: "BLIK without code" (saved banking app) and "BLIK with code" */
+.simpay-blik-modes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
 }
 
-.simpay-blik-oneclick__btn {
+.simpay-blik-mode {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 10px;
-    width: 100%;
-    min-height: 52px;
     margin: 0;
-    padding: 12px 20px;
-    border: 1.5px solid var(--simpay-green);
+    padding: 12px 14px;
+    border: 1.5px solid var(--simpay-border);
     border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.simpay-blik-mode:hover {
+    border-color: #9eddb3;
+}
+
+.simpay-blik-mode:has(.simpay-blik-mode__radio:checked) {
+    border-color: var(--simpay-green);
     background: #f0fbf4;
+}
+
+.simpay-blik-mode__radio {
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--simpay-green);
+}
+
+.simpay-blik-mode__text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+.simpay-blik-mode__title {
     color: var(--simpay-text);
-    font-family: inherit;
     font-size: 15px;
     font-weight: 700;
     line-height: 1.2;
+}
+
+.simpay-blik-mode__app {
+    color: var(--simpay-muted);
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.simpay-blik-mode__app:empty {
+    display: none;
+}
+
+.simpay-blik-oneclick {
+    padding: 0 4px;
+}
+
+.simpay-blik-aliases {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.simpay-blik-aliases__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--simpay-text);
+    font-size: 14px;
     cursor: pointer;
-    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.simpay-blik-oneclick__btn:hover {
-    border-color: var(--simpay-green-dark);
-    background: #e3f7ea;
-}
-
-.simpay-blik-oneclick__btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
-.simpay-blik-oneclick__btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgb(0 189 70 / 25%);
-}
-
-.simpay-blik-oneclick__icon {
-    width: 28px;
-    height: 28px;
+.simpay-blik-aliases__item input {
+    margin: 0;
+    accent-color: var(--simpay-green);
 }
 
 .simpay-blik-oneclick__info {
@@ -539,7 +592,7 @@ body#checkout .additional-information:has(.simpay-wrapper) {
 
 .simpay-blik-oneclick__switch {
     display: inline-block;
-    margin-top: 10px;
+    margin-top: 2px;
     color: var(--simpay-muted);
     font-size: 13px;
     text-decoration: underline;

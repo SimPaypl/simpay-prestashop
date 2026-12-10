@@ -457,6 +457,46 @@
         <target>Zapłać BLIK-iem</target>
         <note>Line: </note>
       </trans-unit>
+      <trans-unit id="b58b0391445d9f17a27509c47357330f">
+        <source>BLIK without code</source>
+        <target>BLIK bez kodu</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="ddab2f616188eaa5019da947c56e9786">
+        <source>BLIK with code</source>
+        <target>BLIK z kodem</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="f4ec5f57bd4d31b803312d873be40da9">
+        <source>Change</source>
+        <target>Zmień</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="814356c6384c7d6d63e4cf5eeb0a2301">
+        <source>Banking app</source>
+        <target>Aplikacja bankowa</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="94c178036f07660a2246cce496806ecb">
+        <source>Payment requires BLIK code.</source>
+        <target>Płatność wymaga podania kodu BLIK.</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="b86bcdb34a7c27548e53b68cf6d1ab6e">
+        <source>Payment failed. Try again.</source>
+        <target>Płatność nieudana. Spróbuj ponownie.</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="f4b74e7db79b1abec75ea7168cce5a1c">
+        <source>You no longer need to enter the BLIK code. You have connected your account %app_label% to this shop during one of your previous payments. You can deactivate this connection in your banking app at any time. We care about your security - purchases still need to be confirmed in the banking app.</source>
+        <target>Nie musisz już wpisywać kodu BLIK. Twoje konto %app_label% powiązałeś z tym sklepem podczas jednej z poprzednich płatności. W każdej chwili możesz wyłączyć to powiązanie w aplikacji banku. Dbamy o Twoje bezpieczeństwo – zakupy nadal trzeba potwierdzać w aplikacji banku.</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="f9024ba1a1bf16952b5e5b7817218b12">
+        <source>You no longer need to enter the BLIK code. You have connected your banking app account to this shop during one of your previous payments. You can deactivate this connection in your banking app at any time. We care about your security - purchases still need to be confirmed in the banking app.</source>
+        <target>Nie musisz już wpisywać kodu BLIK. Twoje konto w aplikacji banku powiązałeś z tym sklepem podczas jednej z poprzednich płatności. W każdej chwili możesz wyłączyć to powiązanie w aplikacji banku. Dbamy o Twoje bezpieczeństwo – zakupy nadal trzeba potwierdzać w aplikacji banku.</target>
+        <note>Line: </note>
+      </trans-unit>
     </body>
   </file>
 </xliff>

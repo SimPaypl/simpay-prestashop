@@ -82,7 +82,7 @@ final class Simpay extends PaymentModule
     {
         $this->name = 'simpay';
         $this->tab = 'payments_gateways';
-        $this->version = '1.3.1';
+        $this->version = '1.3.2';
         $this->author = 'Payments Solution Sp. z o.o.';
         $this->ps_versions_compliancy = [
             'min' => '8.0.0',
@@ -1074,13 +1074,15 @@ final class Simpay extends PaymentModule
             `alias_uuid` VARCHAR(64) DEFAULT NULL,
             `alias_value` VARCHAR(128) NOT NULL,
             `alias_label` VARCHAR(128) DEFAULT NULL,
+            `app_label` VARCHAR(128) DEFAULT NULL,
             `status` VARCHAR(32) NOT NULL DEFAULT \'pending\',
             `created_at` DATETIME NOT NULL,
             `updated_at` DATETIME NOT NULL,
             PRIMARY KEY (`id_simpay_blik_alias`),
             KEY `idx_simpay_blik_customer` (`id_customer`),
             KEY `idx_simpay_blik_status` (`status`),
-            UNIQUE KEY `uniq_simpay_blik_value` (`alias_value`)
+            KEY `idx_simpay_blik_value` (`alias_value`),
+            UNIQUE KEY `uniq_simpay_blik_uuid` (`alias_uuid`)
         ) ENGINE=' . _MYSQL_ENGINE_ . ' DEFAULT CHARSET=utf8mb4;';
 
         return Db::getInstance()->execute($sql);

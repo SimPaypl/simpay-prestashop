@@ -18,6 +18,8 @@
       data-simpay-msg-success="{l s='Payment confirmed. Redirecting to order confirmation…' d='Modules.Simpay.Shop'}"
       data-simpay-msg-terms="{l s='Please accept the terms before continuing.' d='Modules.Simpay.Shop'}"
       data-simpay-msg-oneclick-wait="{l s='Confirm the payment in your banking app.' d='Modules.Simpay.Shop'}"
+      data-simpay-msg-oneclick-info="{l s='You no longer need to enter the BLIK code. You have connected your account %app_label% to this shop during one of your previous payments. You can deactivate this connection in your banking app at any time. We care about your security - purchases still need to be confirmed in the banking app.' d='Modules.Simpay.Shop'}"
+      data-simpay-msg-oneclick-info-nolabel="{l s='You no longer need to enter the BLIK code. You have connected your banking app account to this shop during one of your previous payments. You can deactivate this connection in your banking app at any time. We care about your security - purchases still need to be confirmed in the banking app.' d='Modules.Simpay.Shop'}"
       data-simpay-msg-hint="{l s='You can find the BLIK code in your banking app.' d='Modules.Simpay.Shop'}"
     >
       <input type="hidden" name="simpay" value="1">
@@ -31,13 +33,28 @@
           <img class="simpay-blik-widget__logo" src="{$simpay_blik_widget_assets|escape:'htmlall':'UTF-8'}views/img/option/simpay.svg" alt="SimPay" width="70" height="18">
         </div>
 
-        {* OneClick section - shown when customer has active alias *}
-        <div class="simpay-blik-oneclick" data-simpay-oneclick-section style="display:none;">
-          <button type="button" class="simpay-blik-oneclick__btn" data-simpay-oneclick-btn>
-            <span>{l s='Pay without code' d='Modules.Simpay.Shop'}</span>
-          </button>
-          <p class="simpay-blik-oneclick__info">{l s='Payment will be sent directly to your banking app for confirmation.' d='Modules.Simpay.Shop'}</p>
-          <a href="#" class="simpay-blik-oneclick__switch" data-simpay-switch-to-code>{l s='I want to enter a BLIK code instead' d='Modules.Simpay.Shop'}</a>
+        {* Shown when the customer saved the shop in a banking app: "BLIK without code" first, then "BLIK with code" *}
+        <div class="simpay-blik-modes" data-simpay-modes style="display:none;">
+          <label class="simpay-blik-mode">
+            <input type="radio" class="simpay-blik-mode__radio" name="simpay_blik_mode" value="oneclick" data-simpay-mode-oneclick>
+            <span class="simpay-blik-mode__text">
+              <span class="simpay-blik-mode__title">{l s='BLIK without code' d='Modules.Simpay.Shop'}</span>
+              <span class="simpay-blik-mode__app" data-simpay-app-label></span>
+            </span>
+          </label>
+
+          <div class="simpay-blik-oneclick" data-simpay-oneclick-section style="display:none;">
+            <a href="#" class="simpay-blik-oneclick__switch" data-simpay-alias-change style="display:none;">{l s='Change' d='Modules.Simpay.Shop'}</a>
+            <div class="simpay-blik-aliases" data-simpay-alias-list role="radiogroup" aria-label="{l s='Banking app' d='Modules.Simpay.Shop'}" style="display:none;"></div>
+            <p class="simpay-blik-oneclick__info" data-simpay-oneclick-info></p>
+          </div>
+
+          <label class="simpay-blik-mode">
+            <input type="radio" class="simpay-blik-mode__radio" name="simpay_blik_mode" value="code" data-simpay-mode-code>
+            <span class="simpay-blik-mode__text">
+              <span class="simpay-blik-mode__title">{l s='BLIK with code' d='Modules.Simpay.Shop'}</span>
+            </span>
+          </label>
         </div>
 
         {* BLIK code input section *}
@@ -48,18 +65,14 @@
               id="simpay_blik_code_{$simpay_blik_widget_cart_id|escape:'htmlall':'UTF-8'}"
               name="blik_code"
               inputmode="numeric"
-              autocomplete="one-time-code"
+              autocomplete="off"
               maxlength="7"
               minlength="6"
-              placeholder="000 000"
               class="simpay-blik-widget__input"
               data-simpay-blik-code
             >
             <label class="simpay-blik-widget__label" for="simpay_blik_code_{$simpay_blik_widget_cart_id|escape:'htmlall':'UTF-8'}">{l s='BLIK code' d='Modules.Simpay.Shop'}</label>
           </div>
-          {if isset($simpay_blik_oneclick_enabled) && $simpay_blik_oneclick_enabled}
-            <a href="#" class="simpay-blik-oneclick__switch" data-simpay-switch-to-oneclick style="display:none;">{l s='Pay without entering a code' d='Modules.Simpay.Shop'}</a>
-          {/if}
         </div>
 
         <div class="simpay-blik-widget__hint" data-simpay-blik-hint data-state="info" role="status" aria-live="polite">

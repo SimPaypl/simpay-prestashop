@@ -345,7 +345,8 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
     /**
      * Handle blik:alias_status_changed IPN event.
      *
-     * When status is alias_active, save the alias UUID in database.
+     * When status is alias_active, save the alias UUID in database - one row per banking app,
+     * so saving the shop in another app adds an alias instead of replacing it.
      * This enables OneClick payments for the customer.
      */
     private function handleBlikAliasStatusChanged(array $data): void
@@ -365,6 +366,7 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
         SimPayLogger::info($this->trans('BLIK alias status changed', [], 'Modules.Simpay.Logs'), [
             'alias_uuid' => $aliasUuid,
             'alias_value' => $aliasValue,
+            'label' => (string) ($data['label'] ?? ''),
             'status' => $status,
         ]);
 
@@ -372,7 +374,7 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
         $aliasService = $this->module->getService(SimPayBlikAliasService::class);
 
         if ($status === 'alias_active') {
-            $activated = $aliasService->activateAlias($aliasValue, $aliasUuid, $status);
+            $activated = $aliasService->activateAlias($aliasValue, $aliasUuid, $status, (string) ($data['label'] ?? ''));
             if ($activated) {
                 SimPayLogger::info($this->trans('BLIK alias activated successfully', [], 'Modules.Simpay.Logs'), [
                     'alias_uuid' => $aliasUuid,
