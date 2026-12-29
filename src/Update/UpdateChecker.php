@@ -12,6 +12,10 @@ final class UpdateChecker
     private const ENDPOINT = 'https://api.simpay.pl/ecommerce/plugin/prestashop/version/';
     private const TTL_SECONDS = 3600;
 
+    /** The only address a package may be installed from. */
+    private const PACKAGE_URL = 'https://github.com/SimPaypl/simpay-prestashop/releases/download/v%s/simpay-prestashop.zip';
+    private const PACKAGE_DIR = _PS_ROOT_DIR_ . '/var/modules/simpay/';
+
     private const CONFIG_LATEST_VERSION = 'SIMPAY_UPDATE_LATEST_VERSION';
     private const CONFIG_ZIP_URL = 'SIMPAY_UPDATE_ZIP_URL';
     private const CONFIG_CHECKED_AT = 'SIMPAY_UPDATE_CHECKED_AT';
@@ -25,7 +29,8 @@ final class UpdateChecker
 
     /**
      * Returns update data if a newer version is available, otherwise null.
-     * Array format: ['latest_version' => string, 'zip_url' => string, 'checked_at' => int]
+     * Array format: ['latest_version' => string, 'zip_url' => string, 'checked_at' => int, 'package_path' => ?string]
+     * `package_path` is a verified local ZIP PrestaShop can install, null when only the download link can be offered.
      */
     public function getUpdateIfAvailable(): ?array
     {
@@ -39,10 +44,9 @@ final class UpdateChecker
             return $this->buildResultIfNewer($cache, $this->moduleVersion);
         }
 
-        $latest = $this->fetchLatest();
-        if (!$latest) {
-            return null;
-        }
+        // When the check fails, keep the last known version and try again after the TTL,
+        // so an unavailable API does not slow down every Back Office page
+        $latest = $this->fetchLatest() ?? $cache;
 
         $payload = [
             'latest_version' => $latest['latest_version'],
@@ -51,6 +55,10 @@ final class UpdateChecker
         ];
 
         $this->writeCache($payload);
+
+        if ($this->buildResultIfNewer($payload, $this->moduleVersion)) {
+            $this->downloadPackage($payload['latest_version'], $payload['zip_url']);
+        }
 
         return $this->buildResultIfNewer($payload, $this->moduleVersion);
     }
@@ -72,7 +80,78 @@ final class UpdateChecker
             'latest_version' => $latest,
             'zip_url' => $zipUrl,
             'checked_at' => (int) ($cache['checked_at'] ?? 0),
+            'package_path' => is_file($this->packagePath($latest)) ? $this->packagePath($latest) : null,
         ];
+    }
+
+    private function packagePath(string $version): string
+    {
+        return self::PACKAGE_DIR . 'simpay-' . basename($version) . '.zip';
+    }
+
+    /**
+     * PrestaShop cannot install straight from GitHub (it only accepts the application/zip content type)
+     * and has no rollback, so the package is downloaded and checked before the update is offered.
+     */
+    private function downloadPackage(string $version, string $zipUrl): void
+    {
+        // Older versions show the "Upgrade" button but do not install the package it points to
+        if (version_compare(_PS_VERSION_, '8.0.2', '<')) {
+            return;
+        }
+
+        $path = $this->packagePath($version);
+        if (is_file($path) || $zipUrl !== sprintf(self::PACKAGE_URL, $version)) {
+            return;
+        }
+
+        $tmpPath = $path . '.' . uniqid('', true) . '.tmp';
+
+        try {
+            if (!is_dir(self::PACKAGE_DIR) && !@mkdir(self::PACKAGE_DIR, 0755, true) && !is_dir(self::PACKAGE_DIR)) {
+                return;
+            }
+
+            $content = Tools::file_get_contents($zipUrl, false, null, 15);
+            if (!is_string($content) || @file_put_contents($tmpPath, $content) !== strlen($content)) {
+                return;
+            }
+
+            if (!$this->isValidPackage($tmpPath, $version)) {
+                return;
+            }
+
+            array_map('unlink', glob(self::PACKAGE_DIR . 'simpay-*.zip') ?: []);
+            rename($tmpPath, $path);
+        } catch (\Throwable $e) {
+            // The notice with the download link stays available
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
+    private function isValidPackage(string $path, string $version): bool
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($path, \ZipArchive::CHECKCONS) !== true) {
+            return false;
+        }
+
+        try {
+            for ($i = 0; $i < $zip->numFiles; ++$i) {
+                $name = (string) $zip->getNameIndex($i);
+                // Reading an entry verifies its checksum
+                if (!str_starts_with($name, 'simpay/') || @$zip->getFromIndex($i) === false) {
+                    return false;
+                }
+            }
+
+            $moduleFile = (string) $zip->getFromName('simpay/simpay.php');
+
+            return str_contains($moduleFile, sprintf("\$this->version = '%s';", $version));
+        } finally {
+            $zip->close();
+        }
     }
 
     /**
