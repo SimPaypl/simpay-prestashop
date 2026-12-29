@@ -43,7 +43,9 @@ services:
     arguments:
       - '@prestashop.module.simpay.front.payment_client'
 
+  # PrestaShop 8.0 loads module services too late to take the class from the service name
   SimPaypl\PrestaShop\Controller\SimpayConfigurationAdminController:
+    class: 'SimPaypl\PrestaShop\Controller\SimpayConfigurationAdminController'
     arguments:
       - '@prestashop.module.simpay.admin.form.simpay_form_data_handler'
       - '@prestashop.module.simpay.channel_cache'
@@ -51,6 +53,7 @@ services:
       - { name: 'controller.service_arguments' }
 
   SimPaypl\PrestaShop\Controller\SimpayOAuthAdminController:
+    class: 'SimPaypl\PrestaShop\Controller\SimpayOAuthAdminController'
     arguments:
       - '@prestashop.module.simpay.channel_cache'
     tags:
