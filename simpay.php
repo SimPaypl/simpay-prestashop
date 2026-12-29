@@ -36,6 +36,7 @@ final class Simpay extends PaymentModule
         'displayOrderDetail',
         'actionGetExtraMailTemplateVars',
         'displayAdminOrderMain',
+        'actionListModules',
     ];
 
     /** @var array<string, object> */
@@ -82,7 +83,7 @@ final class Simpay extends PaymentModule
     {
         $this->name = 'simpay';
         $this->tab = 'payments_gateways';
-        $this->version = '1.3.2';
+        $this->version = '1.3.3';
         $this->author = 'Payments Solution Sp. z o.o.';
         $this->ps_versions_compliancy = [
             'min' => '8.0.0',
@@ -307,10 +308,38 @@ final class Simpay extends PaymentModule
                 [':ver' => $update['latest_version']],
                 'Modules.Simpay.Admin'
             );
-            $link = $this->trans('Download ZIP', [], 'Modules.Simpay.Admin');
+            if ($update['package_path'] !== null) {
+                $url = $this->context->link->getAdminLink('AdminModulesUpdates');
+                $link = $this->trans('Go to updates', [], 'Modules.Simpay.Admin');
+                $target = '';
+            } else {
+                $url = $update['zip_url'];
+                $link = $this->trans('Download ZIP', [], 'Modules.Simpay.Admin');
+                $target = ' target="_blank" rel="noopener"';
+            }
 
-            $this->context->controller->warnings[] = $msg . ' <a href="' . htmlspecialchars($update['zip_url'], ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener">' . $link . '</a>';
+            $this->context->controller->warnings[] = $msg . ' <a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"' . $target . '>' . $link . '</a>';
         }
+    }
+
+    /**
+     * Lets PrestaShop show the "Upgrade" button for this module in the module manager.
+     *
+     * @return array<int, array{name: string, version_available: string, download_url: string}>
+     */
+    public function hookActionListModules(): array
+    {
+        $update = $this->getService(UpdateChecker::class)->getUpdateIfAvailable();
+
+        if (!$update || $update['package_path'] === null) {
+            return [];
+        }
+
+        return [[
+            'name' => $this->name,
+            'version_available' => $update['latest_version'],
+            'download_url' => $update['package_path'],
+        ]];
     }
 
     /**

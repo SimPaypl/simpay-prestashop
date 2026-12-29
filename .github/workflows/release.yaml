@@ -21,6 +21,17 @@ jobs:
           php-version: '8.1'
           tools: composer:v2
 
+      # Shops install this package with one click and PrestaShop has no rollback
+      - name: Check version and syntax
+        run: |
+          set -e
+          VERSION="${GITHUB_REF_NAME#v}"
+          grep -qF "\$this->version = '${VERSION}';" simpay.php || { echo "::error::simpay.php does not declare version ${VERSION}"; exit 1; }
+          for file in config.xml config_pl.xml; do
+            grep -qF "<version><![CDATA[${VERSION}]]></version>" "${file}" || { echo "::error::${file} does not declare version ${VERSION}"; exit 1; }
+          done
+          git ls-files -z '*.php' | xargs -0 -n1 php -l > /dev/null
+
       - name: Install composer dependencies
         run: composer install --no-dev
 

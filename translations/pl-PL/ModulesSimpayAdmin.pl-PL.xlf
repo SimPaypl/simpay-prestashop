@@ -27,6 +27,11 @@
         <target>Pobierz plik ZIP</target>
         <note>Line: </note>
       </trans-unit>
+      <trans-unit id="15f33f14b072dfa4e150393278801ac2">
+        <source>Go to updates</source>
+        <target>Przejdź do aktualizacji</target>
+        <note>Line: </note>
+      </trans-unit>
       <trans-unit id="723f6c2f6df011d2aefb5ad3e599c55c">
         <source>Refund request has been accepted for processing.</source>
         <target>Żądanie zwrotu zostało przyjęte do realizacji.</target>

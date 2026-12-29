@@ -45,7 +45,7 @@ Moduł dodaje do PrestaShop obsługę płatności SimPay oraz umożliwia m.in.:
 - system logów i narzędzi diagnostycznych,
 - **podgląd statusu wszystkich transakcji powiązanych z zamówieniem** w panelu administracyjnym (Back Office),
 - trzy sposoby **ponawiania płatności**: w szczegółach zamówienia w panelu klienta, poprzez link w mailu potwierdzającym zamówienie oraz poprzez link w mailu **o wygaśnięciu płatności** (jeśli opcja jest włączona),
-- mechanizm sprawdzania dostępności aktualizacji modułu (powiadomienie w Back Office + link do pobrania),
+- **aktualizację modułu jednym kliknięciem** z menedżera modułów (PrestaShop 8.0.2 i nowsze),
 - **płatność BLIK 0** – klient pozostaje na stronie koszyka sklepu i wpisuje 6-cyfrowy kod BLIK wygenerowany w aplikacji mobilnej banku.
 - obsługę multisklepu (multi-store) – konfiguracja modułu jest niezależna dla każdego sklepu, a ustawienia metod płatności są zapisywane osobno.
 - **zwroty na podstawie zwracanych produktów** (ilości + koszt dostawy) bezpośrednio z poziomu szczegółów zamówienia w Back Office – kwota liczy się automatycznie.
@@ -97,11 +97,22 @@ Moduł dodaje do PrestaShop obsługę płatności SimPay oraz umożliwia m.in.:
 
 ## Aktualizacja
 
-1. Zaktualizuj moduł tak samo jak w sekcji [Instalacja](#instalacja) (wgrywasz nową paczkę `.zip`).
-2. W panelu przejdź do: **Parametry zaawansowane → Wydajność** i kliknij **Wyczyść pamięć podręczną**.
-3. Jeśli moduł informuje o aktualizacji w BO – możesz przejść linkiem do pobrania najnowszej wersji.
+### Jednym kliknięciem (moduł 1.3.3 lub nowszy, PrestaShop 8.0.2 lub nowsza)
 
-> Moduł sprawdza dostępność aktualizacji z cache (np. 1h). Jeśli endpoint aktualizacji jest niedostępny, powiadomienie nie będzie wyświetlane.
+1. Zrób kopię zapasową plików i bazy sklepu – PrestaShop nie cofa nieudanej aktualizacji.
+2. Przejdź do: **Moduły → Menedżer modułów → Aktualizacje**.
+3. Przy module SimPay kliknij **Aktualizuj** (w PrestaShop 9: **Uaktualnij**) i potwierdź.
+
+Ustawienia modułu zostają zachowane. Moduł sam pobiera paczkę z oficjalnego wydania w tym repozytorium i przed pokazaniem przycisku sprawdza, czy jest kompletna i ma właściwą wersję.
+
+### Ręcznie
+
+Tak aktualizujesz moduł starszy niż 1.3.3 oraz sklep na PrestaShop 8.0.0 lub 8.0.1.
+
+1. Wgraj nową paczkę `.zip` tak samo jak w sekcji [Instalacja](#instalacja).
+2. W panelu przejdź do: **Parametry zaawansowane → Wydajność** i kliknij **Wyczyść pamięć podręczną**.
+
+> Moduł sprawdza dostępność aktualizacji raz na godzinę. Jeśli nie uda się pobrać paczki, zamiast przycisku zobaczysz powiadomienie z linkiem do pliku ZIP.
 
 ---
 
