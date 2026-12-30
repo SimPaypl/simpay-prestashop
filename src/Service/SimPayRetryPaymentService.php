@@ -35,7 +35,7 @@ final class SimPayRetryPaymentService
             return '';
         }
 
-        if (!\Simpay::isUpdatableState((int) $order->current_state)) {
+        if (!\Simpay::isRetryableState((int) $order->current_state)) {
             return '';
         }
 

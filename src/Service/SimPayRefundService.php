@@ -19,6 +19,9 @@ final class SimPayRefundService
     /** Refunds that reserve money/items: everything except rejected or failed ones. */
     private const ACTIVE_STATUSES = ['refund_new', 'refund_pending', 'refund_completed'];
 
+    private const PAID_STATUSES_SQL = "'transaction_paid', 'transaction_confirmed'";
+    private const LOG_REFUND_REQUESTED = 'Refund requested';
+
     private ?bool $hasItemsColumn = null;
 
     public function __construct(
@@ -82,6 +85,57 @@ final class SimPayRefundService
             'remaining' => max(0.0, round($paid - $refundedTotal, 2)),
             'discount_percent' => round((1 - $factor) * 100, 1),
         ];
+    }
+
+    /**
+     * Refund form token. It changes with every refund request, so a double click, page refresh or "back"
+     * never creates a second refund. Nothing is stored: a value kept in the cookie for every viewed order
+     * made the response headers too big for nginx.
+     */
+    public function getFormToken(int $orderId, int $employeeId): string
+    {
+        $db = Db::getInstance();
+        $refunds = (int) $db->getValue(sprintf(
+            'SELECT COUNT(*) FROM `%1$ssimpay_refunds` WHERE `id_order` = %2$d',
+            _DB_PREFIX_,
+            $orderId
+        ), false);
+        $requests = (int) $db->getValue(sprintf(
+            'SELECT COUNT(*) FROM `%1$ssimpay_payment_log` WHERE `id_order` = %2$d AND `message` = \'%3$s\'',
+            _DB_PREFIX_,
+            $orderId,
+            self::LOG_REFUND_REQUESTED
+        ), false);
+
+        return hash_hmac('sha256', implode('|', ['simpay_refund', $orderId, $employeeId, $refunds, $requests]), _COOKIE_KEY_);
+    }
+
+    /**
+     * Checks the form token and requests the refund. The lock makes simultaneous submits run one after another,
+     * so the second one already sees a changed token.
+     *
+     * @param array<int|string, int|string> $quantities id_order_detail => quantity to refund
+     *
+     * @return array{success: bool, code: string, message?: string, refund_id?: string, amount?: float}
+     */
+    public function submitRefundForm(Order $order, int $employeeId, string $token, array $quantities, bool $refundShipping): array
+    {
+        $db = Db::getInstance();
+        $lock = md5('simpay_refund|' . _DB_NAME_ . '|' . _DB_PREFIX_ . '|' . (int) $order->id);
+
+        if ((int) $db->getValue('SELECT GET_LOCK(\'' . $lock . '\', 10)', false) !== 1) {
+            return ['success' => false, 'code' => 'expired_form'];
+        }
+
+        try {
+            if (!hash_equals($this->getFormToken((int) $order->id, $employeeId), $token)) {
+                return ['success' => false, 'code' => 'expired_form'];
+            }
+
+            return $this->requestItemsRefund($order, $quantities, $refundShipping);
+        } finally {
+            $db->getValue('SELECT RELEASE_LOCK(\'' . $lock . '\')', false);
+        }
     }
 
     /**
@@ -164,7 +218,7 @@ final class SimPayRefundService
      */
     private function createRefund(Order $order, string $type, float $amount, array $items): array
     {
-        SimPayLogger::info('Refund requested', [
+        SimPayLogger::info(self::LOG_REFUND_REQUESTED, [
             'order' => (int) $order->id,
             'type' => $type,
             'amount' => $amount,
@@ -261,13 +315,15 @@ final class SimPayRefundService
     {
         $orderId = (int) $order->id;
 
-        $latestStatus = (string) Db::getInstance()->getValue(sprintf(
-            'SELECT `status` FROM `%1$ssimpay_payment_attempt` WHERE `id_order` = %2$d ORDER BY `created_at` DESC',
+        // any attempt: a rejected BLIK code may be newer than the payment that went through
+        $paidAttempts = (int) Db::getInstance()->getValue(sprintf(
+            'SELECT COUNT(*) FROM `%1$ssimpay_payment_attempt` WHERE `id_order` = %2$d AND `status` IN (%3$s)',
             _DB_PREFIX_,
-            $orderId
+            $orderId,
+            self::PAID_STATUSES_SQL
         ));
 
-        if (!in_array($latestStatus, ['transaction_paid', 'transaction_confirmed'], true)) {
+        if ($paidAttempts === 0) {
             return false;
         }
 
@@ -361,9 +417,10 @@ final class SimPayRefundService
     private function resolveTransactionIdForOrder(int $orderId): string
     {
         $sql = sprintf(
-            'SELECT `transaction_id` FROM `%1$ssimpay_payment_attempt` WHERE `id_order` = %2$d ORDER BY `is_active` DESC, `created_at` DESC',
+            'SELECT `transaction_id` FROM `%1$ssimpay_payment_attempt` WHERE `id_order` = %2$d ORDER BY `status` IN (%3$s) DESC, `is_active` DESC, `created_at` DESC',
             _DB_PREFIX_,
-            $orderId
+            $orderId,
+            self::PAID_STATUSES_SQL
         );
 
         $row = Db::getInstance()->getRow($sql);

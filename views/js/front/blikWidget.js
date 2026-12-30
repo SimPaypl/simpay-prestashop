@@ -15,7 +15,7 @@
     selectedAlias: '',
     preferCode: false,
     busy: false,
-    // Set once SimPay accepted a payment and the order exists. From then on PrestaShop drops that cart
+    // Set once the order exists (also after a rejected code). From then on PrestaShop drops that cart
     // from the cookie (Cart::orderExists), so retries must keep using it and skip TheCheckout's own steps
     orderCartId: '',
   };
@@ -25,7 +25,7 @@
   }
 
   function rememberOrderCart(form, json) {
-    if (json && json.success && json.data && json.data.order_id) {
+    if (json && json.data && json.data.order_id) {
       state.orderCartId = getCartId(form);
     }
   }
@@ -280,11 +280,18 @@
           if (json && json.success) {
             rememberOrderCart(form, json);
             toggleOtherPayments(true);
+            // The order has already been paid
+            if (json.data && json.data.redirect_url) {
+              window.location.href = json.data.redirect_url;
+              return;
+            }
             setMessage(form, getMsg(form, 'data-simpay-msg-oneclick-wait', 'Confirm the payment in your banking app.'));
             pollStatus(form, json.data.transaction_id);
             return;
           }
 
+          rememberOrderCart(form, json);
+          if (state.orderCartId) toggleOtherPayments(true);
           failWithCode(json && json.message);
         })
         .catch(function () {

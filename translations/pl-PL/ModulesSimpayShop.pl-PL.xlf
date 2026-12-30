@@ -437,6 +437,16 @@
         <target>Płatność została już dokonana, nie ma potrzeby podejmowania dalszych działań.</target>
         <note>Line: </note>
       </trans-unit>
+      <trans-unit id="a418578d231cece0f9c98479c267c72a">
+        <source>This order has been canceled</source>
+        <target>To zamówienie zostało anulowane</target>
+        <note>Line: </note>
+      </trans-unit>
+      <trans-unit id="96b33bf31a536a5956e42283ff406b4e">
+        <source>Payment cannot be retried for a canceled order.</source>
+        <target>Nie można ponowić płatności za anulowane zamówienie.</target>
+        <note>Line: </note>
+      </trans-unit>
       <trans-unit id="5158c5f24ae38ffc472965bfaf4472e7">
         <source>Go to order details</source>
         <target>Przejdź do szczegółów zamówienia</target>

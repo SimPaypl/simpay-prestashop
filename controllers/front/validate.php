@@ -77,9 +77,34 @@ final class SimpayValidateModuleFrontController extends ModuleFrontController
 
         /** @var SimPayPaymentRequestBuilder $builder */
         $builder = $this->module->getService(SimPayPaymentRequestBuilder::class);
-        $builderOrderId = $this->retryOrder ? (int) $this->retryOrder->id : (int) $this->module->currentOrder;
-        $retryAmount = $this->retryOrder ? (float) $this->retryOrder->total_paid_tax_incl : null;
-        $payload = $builder->build($cart, $customer->secure_key, $method ?: null, $builderOrderId, $retryAmount);
+
+        // The order is created before the transaction, so SimPay receives the real order ID
+        if ($this->isRetryFlow) {
+            $order = $this->retryOrder;
+            $amount = (float) $order->total_paid_tax_incl;
+        } else {
+            $amount = (float) $cart->getOrderTotal();
+            $this->module->validateOrder(
+                (int) $cart->id,
+                (int) Configuration::get(Simpay::CONFIG_OS_AWAITING),
+                $amount,
+                $this->trans('SimPay', [], 'Modules.Simpay.Shop'),
+                null,
+                null,
+                $currency->id,
+                false,
+                $customer->secure_key,
+            );
+
+            $order = new Order((int) $this->module->currentOrder);
+        }
+
+        if (!Validate::isLoadedObject($order)) {
+            $this->redirectToOrder();
+            return;
+        }
+
+        $payload = $builder->build($cart, $customer->secure_key, $method ?: null, (int) $order->id, $amount);
 
         try {
             $json = $simpay->client()->createTransaction($payload);
@@ -99,45 +124,19 @@ final class SimpayValidateModuleFrontController extends ModuleFrontController
                 'Modules.Simpay.Shop'
             );
 
-            Tools::redirect($this->context->link->getPageLink(
-                'order',
-                true,
-                null,
-                ['step' => 3],
-            ));
+            // The cart has already become an order - let the customer pay for it instead of going back to checkout
+            /** @var SimPayRetryPaymentService $retryService */
+            $retryService = $this->module->getService(SimPayRetryPaymentService::class);
+            $this->redirectWithNotifications(
+                $retryService->getRetryUrl($order)
+                    ?: $this->context->link->getModuleLink($this->module->name, 'failed', [], true)
+            );
             return;
         }
 
         $transactionId = (string) ($json['data']['transactionId'] ?? '');
-        $cartId = (int) $cart->id;
-        $orderStateAwaiting = (int) Configuration::get(Simpay::CONFIG_OS_AWAITING);
-        $orderTotal = $cart->getOrderTotal();
-        $paymentName = $this->trans('SimPay', [], 'Modules.Simpay.Shop');
-        $currencyId = $currency->id;
-        $secureKey = $customer->secure_key;
-
-        if (!$this->isRetryFlow) {
-            $this->module->validateOrder(
-                $cartId,
-                $orderStateAwaiting,
-                $orderTotal,
-                $paymentName,
-                null,
-                null,
-                $currencyId,
-                false,
-                $secureKey,
-            );
-
-            $order = new Order((int) $this->module->currentOrder);
-        } else {
+        if ($this->isRetryFlow) {
             $this->refreshOrderStateAfterRetry();
-            $order = $this->retryOrder;
-        }
-
-        if (!Validate::isLoadedObject($order)) {
-            $this->redirectToOrder();
-            return;
         }
 
         // Store transaction ID in native PrestaShop order_payment (for BaseLinker, ERP, etc.)
@@ -243,7 +242,7 @@ final class SimpayValidateModuleFrontController extends ModuleFrontController
             !Validate::isLoadedObject($order)
             || $order->module !== $this->module->name
             || !$retryService->isValidRetryToken($order, $retryToken)
-            || !\Simpay::isUpdatableState((int) $order->current_state)
+            || !\Simpay::isRetryableState((int) $order->current_state)
         ) {
             $this->redirectToOrder();
         }

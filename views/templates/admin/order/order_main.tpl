@@ -58,7 +58,8 @@
                 'transaction_fraud'      => {l s='Fraud suspected' d='Modules.Simpay.Admin'},
                 'transaction_failure'    => {l s='Failed' d='Modules.Simpay.Admin'},
                 'transaction_expired'    => {l s='Expired' d='Modules.Simpay.Admin'},
-                'transaction_refunded'   => {l s='Refunded' d='Modules.Simpay.Admin'}
+                'transaction_refunded'   => {l s='Refunded' d='Modules.Simpay.Admin'},
+                'blik_code_failed'       => {l s='Rejected' d='Modules.Simpay.Admin'}
                 ]}
 
                 {* Status badge colors *}
@@ -70,7 +71,8 @@
                 'transaction_fraud'      => 'badge-danger',
                 'transaction_failure'    => 'badge-danger',
                 'transaction_expired'    => 'badge-warning',
-                'transaction_refunded'   => 'badge-info'
+                'transaction_refunded'   => 'badge-info',
+                'blik_code_failed'       => 'badge-danger'
                 ]}
 
                 {foreach $simpay_attempts as $attempt}

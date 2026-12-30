@@ -55,7 +55,12 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
             $transactionId = '';
             if ($type === 'transaction:status_changed') {
                 $transactionId = (string) ($payload['data']['id'] ?? '');
-                $order = Order::getByCartId($payload['data']['control'] ?? 0);
+                // Transactions created by older module versions have the cart ID in "control",
+                // so the saved attempt goes first. Without an attempt "control" is the order ID.
+                $attempt = $this->attemptService->findByTransactionId($transactionId);
+                $order = $this->resolveOrderForAttempt(
+                    $attempt ?? ['id_order' => (int) ($payload['data']['control'] ?? 0)]
+                );
                 if ($order && Validate::isLoadedObject($order)) {
                     $this->orderId = (int) $order->id;
                     SimPayLogger::setDefaultOrderId($this->orderId);
@@ -155,7 +160,7 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
 
         $attemptData = $this->attemptService->findByTransactionId($transactionId);
 
-        // Rejected BLIK attempts have no order - it is created only after the code is accepted
+        // Rejected BLIK attempts of older module versions were not saved
         if ($attemptData === null && !PaymentStatus::isPaid((string) ($payload['status'] ?? ''))) {
             SimPayLogger::respond(200, 'OK', 'NO_ORDER_IGNORED');
         }
@@ -315,7 +320,7 @@ final class SimpayNotifyModuleFrontController extends ModuleFrontController
         SimPayLogger::respond(200, 'OK', 'REFUND_STATUS_UPDATED');
     }
 
-    private function resolveOrderForAttempt(array $attempt): ?Order
+    private function resolveOrderForAttempt(?array $attempt): ?Order
     {
         $orderId = (int) ($attempt['id_order'] ?? 0);
         if ($orderId <= 0) {

@@ -71,8 +71,8 @@ final class SimPayPaymentRequestBuilder
         $payload = [
             'amount' => $amount,
             'currency' => 'PLN',
-            'description' => $this->translator->trans('Order', [], 'Modules.Simpay.Shop') . ' ' . (string) $cart->id,
-            'control' => (string) $cart->id,
+            'description' => $this->translator->trans('Order', [], 'Modules.Simpay.Shop') . ' ' . (int) ($orderId ?: $cart->id),
+            'control' => (string) ($orderId ?: $cart->id),
 
             'customer' => $this->filterNullable([
                 'name' => mb_substr(trim(($this->context->customer->firstname ?? '') . ' ' . ($this->context->customer->lastname ?? '')), 0, 64),

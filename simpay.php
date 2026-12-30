@@ -916,23 +916,14 @@ final class Simpay extends PaymentModule
         }
 
         if (Tools::isSubmit('simpay_refund_submit')) {
-            // One-time form token: a double click, page refresh or "back" must never create a second refund
-            $nonceKey = 'simpay_refund_nonce_' . (int) $order->id;
-            $postedNonce = (string) Tools::getValue('simpay_refund_nonce');
-            $expectedNonce = (string) ($this->context->cookie->{$nonceKey} ?? '');
-            unset($this->context->cookie->{$nonceKey});
-            $this->context->cookie->write();
-
-            if ($expectedNonce === '' || !hash_equals($expectedNonce, $postedNonce)) {
-                $result = ['success' => false, 'code' => 'expired_form'];
-            } else {
-                $quantities = Tools::getValue('simpay_refund_qty');
-                $result = $refundService->requestItemsRefund(
-                    $order,
-                    is_array($quantities) ? $quantities : [],
-                    (bool) Tools::getValue('simpay_refund_shipping')
-                );
-            }
+            $quantities = Tools::getValue('simpay_refund_qty');
+            $result = $refundService->submitRefundForm(
+                $order,
+                (int) ($this->context->employee->id ?? 0),
+                (string) Tools::getValue('simpay_refund_nonce'),
+                is_array($quantities) ? $quantities : [],
+                (bool) Tools::getValue('simpay_refund_shipping')
+            );
 
             Tools::redirectAdmin(
                 $this->context->link->getAdminLink('AdminOrders', true, [], [
@@ -979,9 +970,13 @@ final class Simpay extends PaymentModule
         }
         unset($refund);
 
-        $refundNonce = bin2hex(random_bytes(16));
-        $this->context->cookie->{'simpay_refund_nonce_' . (int) $order->id} = $refundNonce;
-        $this->context->cookie->write();
+        $refundNonce = $refundService->getFormToken((int) $order->id, (int) ($this->context->employee->id ?? 0));
+
+        // Older versions kept a token of every viewed order in the cookie - remove them
+        if ($this->context->cookie->getFamily('simpay_refund_nonce_') !== []) {
+            $this->context->cookie->unsetFamily('simpay_refund_nonce_');
+            $this->context->cookie->write();
+        }
 
         $this->context->smarty->assign([
             'simpay_attempts' => $attempts,
@@ -1028,6 +1023,16 @@ final class Simpay extends PaymentModule
         ]);
 
         return in_array($stateId, $allowedStates, true);
+    }
+
+    /**
+     * States in which the customer may retry the payment. Canceled orders are excluded here,
+     * but stay updatable so that a late payment notification still marks the order as paid.
+     */
+    public static function isRetryableState(int $stateId): bool
+    {
+        return self::isUpdatableState($stateId)
+            && $stateId !== (int) Configuration::get('PS_OS_CANCELED');
     }
 
     private function checkCurrency(Cart $cart): bool

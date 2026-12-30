@@ -24,6 +24,15 @@
           {l s='Retry payment now' d='Modules.Simpay.Shop'}
         </button>
       </form>
+    {elseif $isCanceled}
+      <h1 class="h4 mb-2">{l s='This order has been canceled' d='Modules.Simpay.Shop'}</h1>
+      <p class="mb-3">
+        {l s='Order reference:' d='Modules.Simpay.Shop'} <strong>{$orderReference}</strong><br>
+        {l s='Payment cannot be retried for a canceled order.' d='Modules.Simpay.Shop'}
+      </p>
+      <a class="btn btn-secondary" href="{$orderViewUrl}">
+        {l s='Go to order details' d='Modules.Simpay.Shop'}
+      </a>
     {else}
       <h1 class="h4 mb-2">{l s='This order has already been paid' d='Modules.Simpay.Shop'}</h1>
       <p class="mb-3">

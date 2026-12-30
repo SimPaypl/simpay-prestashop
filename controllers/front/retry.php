@@ -43,9 +43,10 @@ final class SimpayRetryModuleFrontController extends ModuleFrontController
 
         $this->setTemplate('module:simpay/views/templates/front/retry.tpl');
 
-        if (!$this->module->isUpdatableState((int) $order->current_state)) {
+        if (!$this->module->isRetryableState((int) $order->current_state)) {
             $this->context->smarty->assign([
                 'canRetry' => false,
+                'isCanceled' => (int) $order->current_state === (int) Configuration::get('PS_OS_CANCELED'),
                 'orderReference' => $order->reference,
                 'orderViewUrl' => $this->getOrderViewUrl($order),
             ]);
